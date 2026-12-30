@@ -86,12 +86,13 @@ class FoodActivity : Activity() {
             } else {
                 if (draft.exists()) draft.copyTo(store.photo(id), overwrite = true)
                 store.save(Food(id, title, count, category.selectedItem as String))
+                Backup(this, store).write()
                 finish()
             }
         })
         if (old != null) page.addView(button("Delete") {
             AlertDialog.Builder(this).setTitle("Delete ${old.name}?")
-                .setPositiveButton("Delete") { _, _ -> store.delete(old.id); finish() }
+                .setPositiveButton("Delete") { _, _ -> store.delete(old.id); Backup(this, store).write(); finish() }
                 .setNegativeButton("Cancel", null).show()
         })
 

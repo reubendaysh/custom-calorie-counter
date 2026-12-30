@@ -4,12 +4,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.widget.EditText
 import android.widget.GridLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,6 +20,7 @@ private const val LOWEST_TARGET = 1200
 
 class MainActivity : Activity() {
     private val store by lazy { Store(this) }
+    private val backup by lazy { Backup(this, store) }
     private var category = CATEGORIES.first()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,13 +59,21 @@ class MainActivity : Activity() {
         page.addView(button("Today's food") { showToday() })
 
         // Categories
+        // Five equal tabs that always fit, so there's nothing to scroll.
         val tabs = LinearLayout(this)
         CATEGORIES.forEach { name ->
-            val tab = button(name) { category = name; draw() }
-            tab.alpha = if (name == category) 1f else 0.4f
-            tabs.addView(tab)
+            val tab = label(name, 14f, if (name == category) BACKGROUND else Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+                setBackgroundColor(if (name == category) Color.WHITE else CARD)
+                setPadding(dp(4), 0, dp(4), 0)
+                isFocusable = true
+                setOnClickListener { category = name; draw() }
+            }
+            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), dp(8), dp(2), dp(8)) })
         }
-        page.addView(HorizontalScrollView(this).apply { addView(tabs) })
+        page.addView(tabs)
 
         // Foods, two across
         val foods = store.foods().filter { it.category == category }.sortedBy { it.name.lowercase() }
@@ -98,11 +108,30 @@ class MainActivity : Activity() {
             startActivity(Intent(this, FoodActivity::class.java).putExtra("category", category))
         })
 
+        val state = if (!backup.on) "Set up backup"
+            else if (backup.failed) "Backup failed. Choose folder again"
+            else "Backup on. Change folder"
+        page.addView(button(state) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 1)
+        })
+
         setContentView(ScrollView(this).apply {
             setBackgroundColor(BACKGROUND)
             fitsSystemWindows = true
             addView(page)
         })
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        val restored = backup.choose(uri)
+        val message = if (restored == null) "Couldn't use that folder or read its backup"
+            else if (restored > 0) "Restored $restored foods"
+            else "Backup folder set"
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        draw()
     }
 
     private fun pick(food: Food) {
@@ -146,6 +175,7 @@ class MainActivity : Activity() {
                         Toast.LENGTH_LONG).show()
                 } else {
                     store.target = value
+                    backup.write()
                     draw()
                 }
             }
