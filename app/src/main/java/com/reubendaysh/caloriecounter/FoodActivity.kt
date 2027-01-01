@@ -14,7 +14,6 @@ import android.provider.MediaStore
 import android.text.InputType
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -176,40 +175,12 @@ class FoodActivity : Activity() {
         val ways = arrayOf("Type it in", "Scan barcode", "Search foods", "One of my foods")
         AlertDialog.Builder(this).setTitle("Add ingredient").setItems(ways) { _, way ->
             when (way) {
-                0 -> typeIngredient()
+                0 -> typeIn("Ingredient") { add(it) }
                 1 -> forIngredient.scan()
                 2 -> forIngredient.search()
                 else -> savedIngredient()
             }
         }.show()
-    }
-
-    private fun typeIngredient() {
-        val what = EditText(this).apply {
-            hint = "Name"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
-        val energy = EditText(this).apply {
-            hint = "Energy"
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
-        val inKj = CheckBox(this).apply { text = "That number is kJ" }
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), 0)
-            addView(what); addView(energy); addView(inKj)
-        }
-        AlertDialog.Builder(this).setTitle("Ingredient").setView(form)
-            .setPositiveButton("Add") { _, _ ->
-                val title = what.text.toString().trim()
-                val value = energy.text.toString().toIntOrNull()
-                if (title.isEmpty() || value == null) {
-                    Toast.makeText(this, "Add a name and a number", Toast.LENGTH_SHORT).show()
-                } else {
-                    add(Eaten(title, if (inKj.isChecked) (value / KJ_PER_CALORIE).roundToInt() else value))
-                }
-            }
-            .setNegativeButton("Cancel", null).show()
     }
 
     private fun savedIngredient() {

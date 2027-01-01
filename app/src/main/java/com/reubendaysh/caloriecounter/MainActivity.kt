@@ -15,6 +15,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import kotlin.math.roundToInt
 
 private const val LOWEST_TARGET = 1200
 
@@ -22,6 +23,8 @@ class MainActivity : Activity() {
     private val store by lazy { Store(this) }
     private val backup by lazy { Backup(this, store) }
     private var category = CATEGORIES.first()
+    // For logging something that isn't saved as a food.
+    private val lookup = Lookup(this) { log(Eaten(it.name, it.calories)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +59,7 @@ class MainActivity : Activity() {
             16f, GREY))
         page.getChildAt(0).setOnClickListener { askTarget() }
         page.getChildAt(1).setOnClickListener { askTarget() }
+        page.addView(button("Quick log (don't save food)") { quickLog() })
         page.addView(button("Today's food") { showToday() })
 
         // Categories
@@ -142,11 +146,46 @@ class MainActivity : Activity() {
             else "\nThat puts you ${-after} over today."
         AlertDialog.Builder(this).setTitle(food.name)
             .setMessage("${food.calories} cal$effect")
-            .setPositiveButton("I ate this") { _, _ -> store.eat(food); draw() }
+            .setPositiveButton("I ate this") { _, _ -> log(Eaten(food.name, food.calories)) }
             .setNeutralButton("Edit") { _, _ ->
                 startActivity(Intent(this, FoodActivity::class.java).putExtra("id", food.id))
             }
-            .setNegativeButton("Back", null).show()
+            .setNegativeButton("Other amount") { _, _ -> portion(food) }.show()
+    }
+
+    private fun log(item: Eaten) {
+        store.eat(item)
+        draw()
+        Toast.makeText(this, "Logged ${item.calories} cal", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun quickLog() {
+        val ways = arrayOf("Type it in", "Scan barcode", "Search foods")
+        AlertDialog.Builder(this).setTitle("Quick log").setItems(ways) { _, way ->
+            when (way) {
+                0 -> typeIn("Quick log") { log(it) }
+                1 -> lookup.scan()
+                else -> lookup.search()
+            }
+        }.show()
+    }
+
+    // How much of the saved food: 0.5 is half, 2 is double. The saved food stays as it is.
+    private fun portion(food: Food) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            gravity = Gravity.CENTER
+            setText("0.5")
+            selectAll()
+        }
+        AlertDialog.Builder(this).setTitle("How many portions?")
+            .setMessage("1 portion of ${food.name} is ${food.calories} cal. 0.5 is half, 2 is double.")
+            .setView(input)
+            .setPositiveButton("I ate this") { _, _ ->
+                val amount = input.text.toString().toDoubleOrNull() ?: return@setPositiveButton
+                if (amount > 0) log(Eaten("${food.name} × ${input.text}", (food.calories * amount).roundToInt()))
+            }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun showToday() {

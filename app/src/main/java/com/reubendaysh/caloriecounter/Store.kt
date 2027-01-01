@@ -62,7 +62,7 @@ class Store(private val context: Context) {
 
     fun eaten(): List<Eaten> = read(today()).map { Eaten(it.getString("name"), it.getInt("calories")) }
 
-    fun eat(food: Food) = writeEaten(eaten() + Eaten(food.name, food.calories))
+    fun eat(item: Eaten) = writeEaten(eaten() + item)
 
     fun removeEaten(index: Int) = writeEaten(eaten().filterIndexed { i, _ -> i != index })
 
