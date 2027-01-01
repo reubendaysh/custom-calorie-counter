@@ -49,10 +49,7 @@ class Backup(private val context: Context, private val store: Store) {
             resolver.openOutputStream(file, "wt")!!.use { out ->
                 ZipOutputStream(out).use { zip ->
                     val list = JSONArray()
-                    foods.forEach {
-                        list.put(JSONObject().put("id", it.id).put("name", it.name)
-                            .put("calories", it.calories).put("category", it.category))
-                    }
+                    foods.forEach { list.put(it.toJson()) }
                     zip.putNextEntry(ZipEntry("foods.json"))
                     zip.write(JSONObject().put("target", store.target).put("foods", list).toString(2).toByteArray())
                     foods.map { store.photo(it.id) }.filter { it.exists() }.forEach { photo ->
@@ -105,7 +102,7 @@ class Backup(private val context: Context, private val store: Store) {
             // Only names the app itself would create, so a file can't be written anywhere else.
             val safe = File(id).name
             photos["$safe.jpg"]?.let { store.photo(safe).writeBytes(it) }
-            store.save(Food(safe, item.getString("name"), item.getInt("calories"), item.getString("category")))
+            store.save(foodFrom(item, safe))
             count++
         }
         return count

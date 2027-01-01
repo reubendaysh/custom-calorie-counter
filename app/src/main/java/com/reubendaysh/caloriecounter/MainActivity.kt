@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         page.addView(grid)
         if (foods.isEmpty()) page.addView(label("Nothing in ${category.lowercase()} yet.", 16f, GREY))
 
-        page.addView(button("Add food") {
+        page.addView(button("Add food or meal") {
             startActivity(Intent(this, FoodActivity::class.java).putExtra("category", category))
         })
 

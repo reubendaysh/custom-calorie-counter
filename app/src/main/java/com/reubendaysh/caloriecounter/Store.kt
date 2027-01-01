@@ -8,7 +8,27 @@ import java.time.LocalDate
 
 val CATEGORIES = listOf("Breakfast", "Lunch", "Dinner", "Snacks", "Drinks")
 
-data class Food(val id: String, val name: String, val calories: Int, val category: String)
+// A meal is a food with ingredients; its calories are their total.
+data class Food(
+    val id: String, val name: String, val calories: Int, val category: String,
+    val ingredients: List<Eaten> = emptyList()
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name)
+        .put("calories", calories).put("category", category).put("ingredients", toJson(ingredients))
+}
+
+fun toJson(items: List<Eaten>) = JSONArray(items.map {
+    JSONObject().put("name", it.name).put("calories", it.calories)
+})
+
+fun eatenFrom(array: JSONArray?) = List(array?.length() ?: 0) {
+    val item = array!!.getJSONObject(it)
+    Eaten(item.getString("name"), item.getInt("calories"))
+}
+
+fun foodFrom(json: JSONObject, id: String = json.getString("id")) = Food(
+    id, json.getString("name"), json.getInt("calories"), json.getString("category"),
+    eatenFrom(json.optJSONArray("ingredients")))
 
 // A copy of the name and calories, so editing a food later doesn't change what you already ate.
 data class Eaten(val name: String, val calories: Int)
@@ -23,9 +43,7 @@ class Store(private val context: Context) {
         get() = prefs.getInt("target", 0) // 0 means not set yet
         set(value) = prefs.edit().putInt("target", value).apply()
 
-    fun foods(): List<Food> = read("foods").map {
-        Food(it.getString("id"), it.getString("name"), it.getInt("calories"), it.getString("category"))
-    }
+    fun foods(): List<Food> = read("foods").map { foodFrom(it) }
 
     fun save(food: Food) {
         val list = foods().toMutableList()
@@ -53,10 +71,7 @@ class Store(private val context: Context) {
         return List(array.length()) { array.getJSONObject(it) }
     }
 
-    private fun writeFoods(list: List<Food>) = write("foods", list.map {
-        JSONObject().put("id", it.id).put("name", it.name)
-            .put("calories", it.calories).put("category", it.category)
-    })
+    private fun writeFoods(list: List<Food>) = write("foods", list.map { it.toJson() })
 
     private fun writeEaten(list: List<Eaten>) = write(today(), list.map {
         JSONObject().put("name", it.name).put("calories", it.calories)
